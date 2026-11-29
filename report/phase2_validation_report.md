@@ -3,7 +3,7 @@
 ## 1. Executive Summary
 Phase 2 establishes the numerical tokenization pipeline that converts the raw Penn Treebank (PTB) text files into exact integer sequence representations for the C++ Transformer. 
 
-Crucially, **FP32, FP16, and Posit16** experiments will run on **the exact same deterministic token streams and input-target batches**, guaranteeing that experimental differences arise solely from arithmetic representation rather than data variance.
+Crucially, all five primary formats (FP32, IEEE FP16 with subnormals, cfloat16 without subnormals, bfloat16, and Posit16) use the same deterministic token streams and input-target batches. Double is an optional diagnostic reference.
 
 ---
 
@@ -17,7 +17,7 @@ Crucially, **FP32, FP16, and Posit16** experiments will run on **the exact same 
 | **Vocabulary Isolation** | **PASSED** | Vocabulary built strictly from `ptb.train.txt`. No validation or test leakage. |
 | **Dataset Consistency** | **PASSED** | Train, validation, and test sets are encoded using the identical vocabulary. |
 | **Causal Target Shift** | **PASSED** | Strictly verified: $\text{Target}[t] = \text{Input}[t+1]$ across all batches. |
-| **Fixed Sequence Length** | **PASSED** | Sequence length configured to $64$, with batch size $16$ (provisional Phase 2 setting). |
+| **Fixed Sequence Length** | **PASSED** | Phase 2 originally used sequence length $64$ and batch size $16$. The current model experiment uses sequence length $128$. |
 | **Raw Files Intact** | **PASSED** | `data/raw/ptb.*.txt` files remain strictly unmodified. |
 
 ---
@@ -32,13 +32,27 @@ Crucially, **FP32, FP16, and Posit16** experiments will run on **the exact same 
 
 ---
 
+## Current GPT Experiment Batching
+
+The table above records the original Phase 2 batch size of 16 and sequence length of 64. The current GPT experiment uses batch size 16 and sequence length 128, so its full-split batch counts differ:
+
+| Dataset Split | Total Tokens | Current Sequence Length | Current Complete Batches |
+|---|---:|---:|---:|
+| **Training** | 929,589 | 128 | 453 |
+| **Validation** | 73,760 | 128 | 36 |
+| **Test** | 82,430 | 128 | 40 |
+
+The loader uses only complete batches; it does not create a smaller final batch. A full training epoch therefore has 453 optimizer steps at the current settings.
+
+---
+
 ## 4. Next-Token Prediction Formulation
-For each sequence $b$ in a batch at sequence step $t \in [0, 63]$:
+For each current-model sequence $b$ in a batch at step $t \in [0, 127]$:
 \[
-X_b = [x_0, x_1, x_2, \dots, x_{63}]
+X_b = [x_0, x_1, x_2, \dots, x_{127}]
 \]
 \[
-Y_b = [x_1, x_2, x_3, \dots, x_{64}]
+Y_b = [x_1, x_2, x_3, \dots, x_{128}]
 \]
-where $Y_b[t] = X_b[t+1]$ for all $t < 63$.
+where $Y_b[t] = X_b[t+1]$ for all $t < 128$.
 The causal attention mask constructed in Phase 3 will ensure token $t$ attends only to positions $\le t$.
