@@ -1,0 +1,7 @@
+*.exe
+/build/
+/src/build_vocab
+/src/data_loader
+/src/encode_dataset
+/src/inspect_dataset
+/src/validate_phase2

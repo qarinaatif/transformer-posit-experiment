@@ -1,0 +1,2 @@
+run_id,format,output_dir,steps,final_train_loss,final_train_ppl,valid_loss,valid_ppl,test_loss,test_ppl,non_finite_grads,non_finite_params,v_underflow_zeros,elapsed_sec
+20261129_221813_979,FP32,experiments/gpt2_preln_dropout01/fp32/20261129_221813_979,1,9.28546524e+00,1.07801875e+04,8.96569633e+00,7.82983202e+03,8.95758343e+00,7.76656630e+03,0,0,0,72.31
