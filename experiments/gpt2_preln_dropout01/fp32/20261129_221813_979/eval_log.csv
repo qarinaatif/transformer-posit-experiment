@@ -1,0 +1,3 @@
+epoch,global_step,split,loss,ppl,top1_acc,tokens_eval,non_finite_losses
+1,1,valid,8.96569633e+00,7.82983202e+03,4.98046875e-02,2048,0
+1,1,test,8.95758343e+00,7.76656630e+03,6.15234375e-02,2048,0

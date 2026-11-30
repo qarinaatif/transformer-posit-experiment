@@ -1,0 +1,110 @@
+====================================================================
+Five-Format Small-Value and Optimizer Verification
+====================================================================
+
+FP32 denormal arithmetic: preserved (denorm_min=1.401298e-45, doubled=2.802597e-45)
+1. Template Configuration Inspection:
+  cfloat16 (no subnormals): hasSubnormals=0, hasMaxExpValues=0, isSaturating=0
+  FP16_Type (half):       hasSubnormals=1, hasMaxExpValues=0, isSaturating=0
+  Configured beta2=0.99; bfloat16 stores beta2 as 9.882812e-01
+  Configured LayerNorm epsilon=1e-5; no-subnormal cfloat stores it as 0.000000e+00
+  half min (normal) = 6.103516e-05, denorm_min = 5.960464e-08, max = 6.550400e+04
+  posit<16,1> minpos = 3.725290e-09, maxpos = 2.684355e+08
+
+2. Conversion of Small Values:
+Input        | cfloat16 (no subn)    | FP16 (half, subn)          | Posit16
+-------------|-----------------------|----------------------------|---------------------------
+   1.000e-04 |   1.0002e-04 (z=0) |   1.0002e-04 (sub=0,z=0) |   1.0014e-04 (z=0)
+   1.000e-05 |   0.0000e+00 (z=1) |   1.0014e-05 (sub=1,z=0) |   1.0014e-05 (z=0)
+   1.000e-06 |   0.0000e+00 (z=1) |   1.0133e-06 (sub=1,z=0) |   9.5367e-07 (z=0)
+   1.000e-07 |   0.0000e+00 (z=1) |   1.1921e-07 (sub=1,z=0) |   8.9407e-08 (z=0)
+   5.960e-08 |   0.0000e+00 (z=1) |   5.9605e-08 (sub=1,z=0) |   5.9605e-08 (z=0)
+   3.000e-08 |   0.0000e+00 (z=1) |   5.9605e-08 (sub=1,z=0) |   2.9802e-08 (z=0)
+   1.000e-08 |   0.0000e+00 (z=1) |   0.0000e+00 (sub=0,z=1) |   1.4901e-08 (z=0)
+   3.725e-09 |   0.0000e+00 (z=1) |   0.0000e+00 (sub=0,z=1) |   3.7253e-09 (z=0)
+
+--- LayerNorm (variance + epsilon) Effectiveness: FP32 ---
+  var=0.00e+00 | var_T=0.0000e+00 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0000e-05 | sqrt(var+eps)=3.1623e-03 | denominator_positive=YES
+  var=1.00e-07 | var_T=1.0000e-07 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0100e-05 | sqrt(var+eps)=3.1780e-03 | denominator_positive=YES
+  var=1.00e-06 | var_T=1.0000e-06 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.1000e-05 | sqrt(var+eps)=3.3166e-03 | denominator_positive=YES
+  var=1.00e-05 | var_T=1.0000e-05 | eps_T=1.0000e-05 (stored=YES) | var+eps=2.0000e-05 | sqrt(var+eps)=4.4721e-03 | denominator_positive=YES
+  var=1.00e-03 | var_T=1.0000e-03 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0100e-03 | sqrt(var+eps)=3.1780e-02 | denominator_positive=YES
+  var=1.00e+00 | var_T=1.0000e+00 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0000e+00 | sqrt(var+eps)=1.0000e+00 | denominator_positive=YES
+  Actual LayerNorm::forward on constant input [2.5,2.5,2.5,2.5] -> out[0]=0.0000e+00 (finite=YES)
+
+--- LayerNorm (variance + epsilon) Effectiveness: FP16 (sw::universal::half) ---
+  var=0.00e+00 | var_T=0.0000e+00 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0014e-05 | sqrt(var+eps)=3.1643e-03 | denominator_positive=YES
+  var=1.00e-07 | var_T=1.1921e-07 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0133e-05 | sqrt(var+eps)=3.1834e-03 | denominator_positive=YES
+  var=1.00e-06 | var_T=1.0133e-06 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.1027e-05 | sqrt(var+eps)=3.3207e-03 | denominator_positive=YES
+  var=1.00e-05 | var_T=1.0014e-05 | eps_T=1.0014e-05 (stored=YES) | var+eps=2.0027e-05 | sqrt(var+eps)=4.4746e-03 | denominator_positive=YES
+  var=1.00e-03 | var_T=1.0004e-03 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0109e-03 | sqrt(var+eps)=3.1799e-02 | denominator_positive=YES
+  var=1.00e+00 | var_T=1.0000e+00 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0000e+00 | sqrt(var+eps)=1.0000e+00 | denominator_positive=YES
+  Actual LayerNorm::forward on constant input [2.5,2.5,2.5,2.5] -> out[0]=0.0000e+00 (finite=YES)
+
+--- LayerNorm (variance + epsilon) Effectiveness: cfloat16 (no subnormals) ---
+  var=0.00e+00 | var_T=0.0000e+00 | eps_T=0.0000e+00 (stored=NO) | var+eps=0.0000e+00 | sqrt(var+eps)=0.0000e+00 | denominator_positive=NO
+  var=1.00e-07 | var_T=0.0000e+00 | eps_T=0.0000e+00 (stored=NO) | var+eps=0.0000e+00 | sqrt(var+eps)=0.0000e+00 | denominator_positive=NO
+  var=1.00e-06 | var_T=0.0000e+00 | eps_T=0.0000e+00 (stored=NO) | var+eps=0.0000e+00 | sqrt(var+eps)=0.0000e+00 | denominator_positive=NO
+  var=1.00e-05 | var_T=0.0000e+00 | eps_T=0.0000e+00 (stored=NO) | var+eps=0.0000e+00 | sqrt(var+eps)=0.0000e+00 | denominator_positive=NO
+  var=1.00e-03 | var_T=1.0004e-03 | eps_T=0.0000e+00 (stored=NO) | var+eps=1.0004e-03 | sqrt(var+eps)=3.1616e-02 | denominator_positive=YES
+  var=1.00e+00 | var_T=1.0000e+00 | eps_T=0.0000e+00 (stored=NO) | var+eps=1.0000e+00 | sqrt(var+eps)=1.0000e+00 | denominator_positive=YES
+  Actual LayerNorm::forward on constant input [2.5,2.5,2.5,2.5] -> out[0]=nan (finite=NO)
+
+--- LayerNorm (variance + epsilon) Effectiveness: bfloat16 ---
+  var=0.00e+00 | var_T=0.0000e+00 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0014e-05 | sqrt(var+eps)=3.1586e-03 | denominator_positive=YES
+  var=1.00e-07 | var_T=1.0012e-07 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0133e-05 | sqrt(var+eps)=3.1891e-03 | denominator_positive=YES
+  var=1.00e-06 | var_T=9.9838e-07 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.1027e-05 | sqrt(var+eps)=3.3264e-03 | denominator_positive=YES
+  var=1.00e-05 | var_T=1.0014e-05 | eps_T=1.0014e-05 (stored=YES) | var+eps=2.0027e-05 | sqrt(var+eps)=4.4861e-03 | denominator_positive=YES
+  var=1.00e-03 | var_T=9.9945e-04 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0071e-03 | sqrt(var+eps)=3.1738e-02 | denominator_positive=YES
+  var=1.00e+00 | var_T=1.0000e+00 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0000e+00 | sqrt(var+eps)=1.0000e+00 | denominator_positive=YES
+  Actual LayerNorm::forward on constant input [2.5,2.5,2.5,2.5] -> out[0]=0.0000e+00 (finite=YES)
+
+--- LayerNorm (variance + epsilon) Effectiveness: Posit16 (posit<16,1>) ---
+  var=0.00e+00 | var_T=0.0000e+00 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0014e-05 | sqrt(var+eps)=3.1662e-03 | denominator_positive=YES
+  var=1.00e-07 | var_T=8.9407e-08 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0014e-05 | sqrt(var+eps)=3.1662e-03 | denominator_positive=YES
+  var=1.00e-06 | var_T=9.5367e-07 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0967e-05 | sqrt(var+eps)=3.3112e-03 | denominator_positive=YES
+  var=1.00e-05 | var_T=1.0014e-05 | eps_T=1.0014e-05 (stored=YES) | var+eps=2.0027e-05 | sqrt(var+eps)=4.4785e-03 | denominator_positive=YES
+  var=1.00e-03 | var_T=9.9945e-04 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0109e-03 | sqrt(var+eps)=3.1799e-02 | denominator_positive=YES
+  var=1.00e+00 | var_T=1.0000e+00 | eps_T=1.0014e-05 (stored=YES) | var+eps=1.0000e+00 | sqrt(var+eps)=1.0000e+00 | denominator_positive=YES
+  Actual LayerNorm::forward on constant input [2.5,2.5,2.5,2.5] -> out[0]=0.0000e+00 (finite=YES)
+
+--- LayerNorm (variance + epsilon) Effectiveness: Double (diagnostic reference) ---
+  var=0.00e+00 | var_T=0.0000e+00 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0000e-05 | sqrt(var+eps)=3.1623e-03 | denominator_positive=YES
+  var=1.00e-07 | var_T=1.0000e-07 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0100e-05 | sqrt(var+eps)=3.1780e-03 | denominator_positive=YES
+  var=1.00e-06 | var_T=1.0000e-06 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.1000e-05 | sqrt(var+eps)=3.3166e-03 | denominator_positive=YES
+  var=1.00e-05 | var_T=1.0000e-05 | eps_T=1.0000e-05 (stored=YES) | var+eps=2.0000e-05 | sqrt(var+eps)=4.4721e-03 | denominator_positive=YES
+  var=1.00e-03 | var_T=1.0000e-03 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0100e-03 | sqrt(var+eps)=3.1780e-02 | denominator_positive=YES
+  var=1.00e+00 | var_T=1.0000e+00 | eps_T=1.0000e-05 (stored=YES) | var+eps=1.0000e+00 | sqrt(var+eps)=1.0000e+00 | denominator_positive=YES
+  Actual LayerNorm::forward on constant input [2.5,2.5,2.5,2.5] -> out[0]=0.0000e+00 (finite=YES)
+
+--- AdamW Repeated Second-Moment & Bias-Correction Check (50 steps): FP32 ---
+  g=1.00e-02 | after 50 steps: b2^50=6.0501e-01, m=9.9485e-03, v=3.9499e-05, v_zero_steps=0/50, zero_updates=0/50
+  g=1.00e-03 | after 50 steps: b2^50=6.0501e-01, m=9.9485e-04, v=3.9499e-07, v_zero_steps=0/50, zero_updates=0/50
+  g=5.00e-04 | after 50 steps: b2^50=6.0501e-01, m=4.9742e-04, v=9.8748e-08, v_zero_steps=0/50, zero_updates=0/50
+
+--- AdamW Repeated Second-Moment & Bias-Correction Check (50 steps): FP16 (sw::universal::half) ---
+  g=1.00e-02 | after 50 steps: b2^50=6.1279e-01, m=9.9335e-03, v=3.7849e-05, v_zero_steps=0/50, zero_updates=0/50
+  g=1.00e-03 | after 50 steps: b2^50=6.1279e-01, m=9.9373e-04, v=0.0000e+00, v_zero_steps=50/50, zero_updates=0/50
+  g=5.00e-04 | after 50 steps: b2^50=6.1279e-01, m=4.9686e-04, v=0.0000e+00, v_zero_steps=50/50, zero_updates=0/50
+
+--- AdamW Repeated Second-Moment & Bias-Correction Check (50 steps): cfloat16 (no subnormals) ---
+  g=1.00e-02 | after 50 steps: b2^50=6.1279e-01, m=9.9335e-03, v=0.0000e+00, v_zero_steps=50/50, zero_updates=0/50
+  g=1.00e-03 | after 50 steps: b2^50=6.1279e-01, m=9.9373e-04, v=0.0000e+00, v_zero_steps=50/50, zero_updates=0/50
+  g=5.00e-04 | after 50 steps: b2^50=6.1279e-01, m=0.0000e+00, v=0.0000e+00, v_zero_steps=50/50, zero_updates=50/50
+
+--- AdamW Repeated Second-Moment & Bias-Correction Check (50 steps): bfloat16 ---
+  g=1.00e-02 | after 50 steps: b2^50=5.5078e-01, m=9.9487e-03, v=4.4346e-05, v_zero_steps=0/50, zero_updates=0/50
+  g=1.00e-03 | after 50 steps: b2^50=5.5078e-01, m=9.7656e-04, v=4.3213e-07, v_zero_steps=0/50, zero_updates=0/50
+  g=5.00e-04 | after 50 steps: b2^50=5.5078e-01, m=4.8828e-04, v=1.0803e-07, v_zero_steps=0/50, zero_updates=0/50
+
+--- AdamW Repeated Second-Moment & Bias-Correction Check (50 steps): Posit16 (posit<16,1>) ---
+  g=1.00e-02 | after 50 steps: b2^50=6.0461e-01, m=9.8572e-03, v=3.0518e-05, v_zero_steps=0/50, zero_updates=0/50
+  g=1.00e-03 | after 50 steps: b2^50=6.0461e-01, m=9.7656e-04, v=5.9605e-08, v_zero_steps=0/50, zero_updates=0/50
+  g=5.00e-04 | after 50 steps: b2^50=6.0461e-01, m=4.8828e-04, v=1.4901e-08, v_zero_steps=0/50, zero_updates=0/50
+
+--- AdamW Repeated Second-Moment & Bias-Correction Check (50 steps): Double (diagnostic reference) ---
+  g=1.00e-02 | after 50 steps: b2^50=6.0501e-01, m=9.9485e-03, v=3.9499e-05, v_zero_steps=0/50, zero_updates=0/50
+  g=1.00e-03 | after 50 steps: b2^50=6.0501e-01, m=9.9485e-04, v=3.9499e-07, v_zero_steps=0/50, zero_updates=0/50
+  g=5.00e-04 | after 50 steps: b2^50=6.0501e-01, m=4.9742e-04, v=9.8748e-08, v_zero_steps=0/50, zero_updates=0/50
+
+ALL NUMERIC RANGE & MOMENT VERIFICATIONS COMPLETED.
